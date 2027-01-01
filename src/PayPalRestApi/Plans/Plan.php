@@ -7,6 +7,9 @@ use PayPalRestApi\Plans\Response\PlanResponse;
 
 class Plan
 {
+    /** the most PayPal gives at once; without page_size it gives 10 */
+    private const PAGE_SIZE = 20;
+
     private PayPalClient $client;
 
     public function __construct(PayPalClient $client)
@@ -48,24 +51,45 @@ class Plan
         return PlanResponse::fromApiResponse($response);
     }
   
+    /**
+     * All plans, from every page of the list.
+     *
+     * @param string|null $status null for plans of any status
+     * @return PlanResponse[]
+     */
     public function list(?string $status = 'ACTIVE'): array
     {
-        $uri = '/v1/billing/plans' . ($status !== null ? '?status=' . $status : '');
+        $plans = [];
+        $page = 0;
 
         // detailed output
         $this->client->preferRepresentation();
 
-        // Get the raw plans from PayPal API
-        $response = $this->client->request('GET', $uri);
+        try {
+            do {
+                $query = ['page_size' => self::PAGE_SIZE, 'page' => ++$page, 'total_required' => 'true'];
+                if ($status !== null) {
+                    $query['status'] = $status;
+                }
 
-        // reset the shared client flag
-        $this->client->preferRepresentation(false);
+                $response = $this->client->request('GET', '/v1/billing/plans?' . http_build_query($query));
+                $pagePlans = $response['plans'] ?? [];
 
-        // Map each plan array into a PlanResponse object
-        $plans = array_map(
-            fn(array $planData) => PlanResponse::fromApiResponse($planData),
-            $response['plans'] ?? []
-        );
+                foreach ($pagePlans as $planData) {
+                    // the status filter is not in the PayPal reference, so it is applied here too
+                    if ($status === null || ($planData['status'] ?? $status) === $status) {
+                        $plans[] = PlanResponse::fromApiResponse($planData);
+                    }
+                }
+
+                $hasMore = isset($response['total_pages'])
+                    ? $page < $response['total_pages']
+                    : count($pagePlans) === self::PAGE_SIZE;
+            } while ($hasMore);
+        } finally {
+            // reset the shared client flag
+            $this->client->preferRepresentation(false);
+        }
 
         return $plans;
     }

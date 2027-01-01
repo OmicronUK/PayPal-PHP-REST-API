@@ -85,9 +85,11 @@ class PlanResponse
     {
         $billingCycles = [];
 
-        foreach ($plan['billing_cycles'] as $cycle) {
-            $price = (float) $cycle['pricing_scheme']['fixed_price']['value'];
-            $currency = $cycle['pricing_scheme']['fixed_price']['currency_code'];
+        // PayPal answers with id, status and links only when a plan is created without Prefer: return=representation
+        foreach ($plan['billing_cycles'] ?? [] as $cycle) {
+            // a free trial or a tiered plan has no fixed price
+            $price = (float) ($cycle['pricing_scheme']['fixed_price']['value'] ?? 0);
+            $currency = $cycle['pricing_scheme']['fixed_price']['currency_code'] ?? '';
 
             $builder = (new BillingCycleBuilder())
                 ->setIntervalUnit($cycle['frequency']['interval_unit'])
@@ -105,8 +107,8 @@ class PlanResponse
 
         return new self(
             $plan['id'],
-            $plan['name'],
-            $plan['description'],
+            $plan['name'] ?? '',
+            $plan['description'] ?? '',
             $plan['status'] ?? '',
             $billingCycles,
             $plan['payee'] ?? []
