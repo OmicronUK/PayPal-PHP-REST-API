@@ -7,7 +7,7 @@ class ApiException extends \Exception
     private $responseBody;
     private $responseCode;
 
-    public function __construct(string $message, int $code = 0, \Exception $previous = null, $responseBody = null, $responseCode = null)
+    public function __construct(string $message, int $code = 0, ?\Exception $previous = null, $responseBody = null, $responseCode = null)
     {
         parent::__construct($message, $code, $previous);
         $this->responseBody = $responseBody;

@@ -38,7 +38,7 @@ class PayPalClient
         $this->accessToken = $data['access_token'];
     }
 
-    public function request(string $method, string $uri, array $body = null): array
+    public function request(string $method, string $uri, ?array $body = null): array
     {
         $options = [
             'headers' => [
